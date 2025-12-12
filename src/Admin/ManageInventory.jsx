@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from "react";
-import DatePicker from "react-datepicker";
-import "react-datepicker/dist/react-datepicker.css";
 import "../styles/ManageInventory.css";
-import Modal from "../components/Modal"; // Import the reusable modal component
-import { productsApi, categoriesApi, stockAdjustmentsApi } from "../services/api"; // Import API services
-import { addDays, format, parseISO } from "date-fns"; // Import date-fns
+import Modal from "../components/Modal";
+import StockAlerts from "../components/Admin ManageINV/StockAlerts";
+import ProductForm from "../components/Admin ManageINV/ProductForm";
+import ProductTable from "../components/Admin ManageINV/ProductTable";
+import StockAdjustmentModal from "../components/Admin ManageINV/StockAdjustmentModal";
+import FilterControls from "../components/Admin ManageINV/FilterControls";
+import { productsApi, categoriesApi, stockAdjustmentsApi } from "../services/api";
+import { addDays, format, parseISO } from "date-fns";
 
 const ManageInventory = () => {
     const [products, setProducts] = useState([]);
@@ -393,25 +396,6 @@ const ManageInventory = () => {
         setFormError(null);
     };
 
-    const formatDate = (dateString) => {
-        if (!dateString) return "N/A";
-        try {
-            if (dateString === '0000-00-00' || dateString.startsWith('0000')) return "Invalid Date";
-            return format(parseISO(dateString), 'MM/dd/yyyy');
-        } catch (e) {
-            console.error("Error formatting date:", dateString, e);
-            return dateString;
-        }
-    };
-
-    const closeLowStockAlert = () => setShowLowStockAlert(false);
-    const closeNoStockAlert = () => setShowNoStockAlert(false);
-    const closeExpiryAlert = () => setShowExpiryAlert(false);
-    const closeExpiredAlert = () => setShowExpiredAlert(false);
-
-    const showModal = (config) => setModalConfig({ isOpen: true, ...config });
-    const closeModal = () => setModalConfig(prev => ({ ...prev, isOpen: false }));
-
     const getDaysUntilExpiry = (expiryDate) => {
         if (!expiryDate || expiryDate === '0000-00-00' || expiryDate.startsWith('0000')) return null;
         try {
@@ -426,35 +410,13 @@ const ManageInventory = () => {
         }
     };
 
-    const getRowClassName = (product) => {
-        if (product.is_deleted === '1') return "deleted";
-        const weight = parseFloat(product.weight);
-        const stockAlert = parseFloat(product.stock_alert);
-        const daysLeft = getDaysUntilExpiry(product.expiry_date);
-        if (daysLeft !== null && daysLeft <= 0) return "expired";
-        if (daysLeft !== null && daysLeft <= EXPIRY_WARNING_DAYS) return "near-expiry";
-        if (weight === 0) return "no-stock";
-        if (weight > 0 && weight <= stockAlert) return "low-stock";
-        return "";
-    };
+    const closeLowStockAlert = () => setShowLowStockAlert(false);
+    const closeNoStockAlert = () => setShowNoStockAlert(false);
+    const closeExpiryAlert = () => setShowExpiryAlert(false);
+    const closeExpiredAlert = () => setShowExpiredAlert(false);
 
-    const getStatusBadge = (product) => {
-        if (product.is_deleted === '1') return <span className="status-badge removed-badge">REMOVED</span>;
-        const weight = parseFloat(product.weight);
-        const stockAlert = parseFloat(product.stock_alert);
-        const daysLeft = getDaysUntilExpiry(product.expiry_date);
-        if (daysLeft !== null && daysLeft <= 0) return <span className="status-badge expired-badge">EXPIRED</span>;
-        if (weight === 0) return <span className="status-badge no-stock-badge">NO STOCK</span>;
-        if (daysLeft !== null && daysLeft <= EXPIRY_WARNING_DAYS) return <span className="status-badge expiring-badge">Expiring in {daysLeft} day{daysLeft !== 1 ? 's' : ''}</span>;
-        if (weight > 0 && weight <= stockAlert) return <span className="status-badge low-stock-badge">LOW STOCK</span>;
-        return <span className="status-badge good-status-badge">FRESH</span>;
-    };
-
-    const isDateDisabled = (date) => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        return date < today;
-    };
+    const showModal = (config) => setModalConfig({ isOpen: true, ...config });
+    const closeModal = () => setModalConfig(prev => ({ ...prev, isOpen: false }));
 
     // Calculate paginated products
     const indexOfLastItem = currentPage * itemsPerPage;
@@ -466,354 +428,88 @@ const ManageInventory = () => {
         <div className="manage-inventory-container">
             <h1>Manage Inventory</h1>
 
-            {showNoStockAlert && (
-                <div className="stock-alert-container">
-                    <div className="stock-alert no-stock-alert">
-                        <div className="stock-alert-header">
-                            <h3>No Stock Alert!</h3>
-                            <button onClick={closeNoStockAlert} className="close-btn">×</button>
-                        </div>
-                        <div className="stock-alert-content">
-                            <p>The following products are out of stock:</p>
-                            <ul>
-                                {noStockItems.map(item => (
-                                    <li key={item.product_id}>{item.type} - Current: {item.weight}kg</li>
-                                ))}
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {showLowStockAlert && (
-                <div className="stock-alert-container">
-                    <div className="stock-alert low-stock-alert">
-                        <div className="stock-alert-header">
-                            <h3>Low Stock Alert!</h3>
-                            <button onClick={closeLowStockAlert} className="close-btn">×</button>
-                        </div>
-                        <div className="stock-alert-content">
-                            <p>The following products are below their stock alert level:</p>
-                            <ul>
-                                {lowStockItems.map(item => (
-                                    <li key={item.product_id}>{item.type} - Current: {item.weight}kg (Alert level: {item.stock_alert}kg)</li>
-                                ))}
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {showExpiryAlert && (
-                <div className="expiry-alert-container">
-                    <div className="expiry-alert expiring-alert">
-                        <div className="expiry-alert-header">
-                            <h3>Products Expiring Soon!</h3>
-                            <button onClick={closeExpiryAlert} className="close-btn">×</button>
-                        </div>
-                        <div className="expiry-alert-content">
-                            <p>The following products will expire within {EXPIRY_WARNING_DAYS} days:</p>
-                            <ul>
-                                {expiringItems.map(item => {
-                                    const daysLeft = getDaysUntilExpiry(item.expiry_date);
-                                    return (
-                                        <li key={item.product_id}>{item.type} - Expires in {daysLeft} day{daysLeft !== 1 ? 's' : ''} ({formatDate(item.expiry_date)})</li>
-                                    );
-                                })}
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {showExpiredAlert && (
-                <div className="expiry-alert-container">
-                    <div className="expiry-alert expired-alert">
-                        <div className="expiry-alert-header">
-                            <h3>Expired Products!</h3>
-                            <button onClick={closeExpiredAlert} className="close-btn">×</button>
-                        </div>
-                        <div className="expiry-alert-content">
-                            <p>The following products have expired:</p>
-                            <ul>
-                                {expiredItems.map(item => (
-                                    <li key={item.product_id}>{item.type} - Expired on {formatDate(item.expiry_date)}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <StockAlerts
+                showLowStockAlert={showLowStockAlert}
+                showNoStockAlert={showNoStockAlert}
+                showExpiryAlert={showExpiryAlert}
+                showExpiredAlert={showExpiredAlert}
+                lowStockItems={lowStockItems}
+                noStockItems={noStockItems}
+                expiringItems={expiringItems}
+                expiredItems={expiredItems}
+                onCloseLowStock={closeLowStockAlert}
+                onCloseNoStock={closeNoStockAlert}
+                onCloseExpiry={closeExpiryAlert}
+                onCloseExpired={closeExpiredAlert}
+                expiryWarningDays={EXPIRY_WARNING_DAYS}
+                getDaysUntilExpiry={getDaysUntilExpiry}
+            />
 
             {error && <div className="error-message">{error}</div>}
 
-            <div className="action-controls">
-                <div className="action-buttons">
-                    <button onClick={openAddProductForm} className="add-product-btn">Add New Product</button>
-                    <button onClick={toggleShowDeleted} className={`toggle-deleted-btn ${showDeleted ? 'active' : ''}`}>
-                        {showDeleted ? 'Hide Removed Products' : 'Show Removed Products'}
-                    </button>
-                </div>
-                <div className="filter-controls">
-                    <div className="filter-group">
-                        <label htmlFor="categoryFilter">Filter by Category:</label>
-                        <select id="categoryFilter" value={categoryFilter} onChange={handleCategoryFilterChange} className="category-filter" disabled={isLoading}>
-                            <option value="all">All Categories</option>
-                            {categories.map(category => (
-                                <option key={category.category_id} value={category.category_id}>{category.category_name}</option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-            </div>
+            <FilterControls
+                onAddProduct={openAddProductForm}
+                onToggleDeleted={toggleShowDeleted}
+                showDeleted={showDeleted}
+                categoryFilter={categoryFilter}
+                onCategoryFilterChange={handleCategoryFilterChange}
+                categories={categories}
+                isLoading={isLoading}
+            />
 
-            <div className="table-container">
-                <h3>
-                    {showDeleted ? 'Removed Product Inventory' : 'Active Product Inventory'}
-                    {categoryFilter !== "all" && categories.find(cat => cat.category_id === categoryFilter) &&
-                        ` - ${categories.find(cat => cat.category_id === categoryFilter)?.category_name}`}
-                </h3>
-                {isLoading && <div className="loading-indicator"><p>Loading data...</p></div>}
-                {!isLoading && (
-                    <>
-                        <table className="inventory-table">
-                            <thead>
-                                <tr>
-                                    <th>Type</th>
-                                    <th>Category</th>
-                                    <th>Supplier</th>
-                                    <th>Weight (kg)</th>
-                                    <th>Price (PHP/kg)</th>
-                                    <th>Expiry Date</th>
-                                    <th>Status</th>
-                                    <th>Stock Alert(kg)</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {currentProducts.length === 0 ? (
-                                    <tr>
-                                        <td colSpan="9" className="no-data">
-                                            {showDeleted
-                                                ? (categoryFilter !== "all" ? "No removed products found in this category" : "No removed products found")
-                                                : (categoryFilter !== "all" ? "No active products found in this category" : "No active products found")}
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    currentProducts.map((p) => (
-                                        <tr key={p.product_id} className={getRowClassName(p)}>
-                                            <td>{p.type}</td>
-                                            <td>{p.category_name || 'N/A'}</td>
-                                            <td>{p.supplier || 'N/A'}</td>
-                                            <td>{p.weight}</td>
-                                            <td>{p.price}</td>
-                                            <td>{formatDate(p.expiry_date)}</td>
-                                            <td>{getStatusBadge(p)}</td>
-                                            <td>{p.stock_alert} kg</td>
-                                            <td className="action-cell">
-                                            {p.is_deleted === '1' ? (
-                                                <div className="action-buttons-inline">
-                                                <button 
-                                                    className="restore-btn icon-button" 
-                                                    onClick={() => handleRestore(p.product_id)} 
-                                                    disabled={isLoading}
-                                                    aria-label="Restore"
-                                                >
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-                                                    <path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/>
-                                                    </svg>
-                                                </button>
-                                                </div>
-                                            ) : (
-                                                <div className="action-buttons-stacked">
-                                                <div className="action-buttons-inline">
-                                                    <button 
-                                                    className="edit-btn icon-button" 
-                                                    onClick={() => handleEdit(p)} 
-                                                    disabled={isLoading}
-                                                    aria-label="Edit"
-                                                    >
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-                                                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
-                                                    </svg>
-                                                    </button>
-                                                    <button 
-                                                    className="remove-btn icon-button" 
-                                                    onClick={() => handleSoftDelete(p.product_id)} 
-                                                    disabled={isLoading}
-                                                    aria-label="Remove"
-                                                    >
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-                                                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
-                                                    </svg>
-                                                    </button>
-                                                </div>
-                                                <div className="stock-actions action-buttons-inline">
-                                                    <button 
-                                                    className="add-stock-btn icon-button" 
-                                                    onClick={() => openStockAdjustmentModal(p, "add")} 
-                                                    disabled={isLoading}
-                                                    aria-label="Add stock"
-                                                    >
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-                                                        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                                                    </svg>
-                                                    </button>
-                                                    <button 
-                                                    className="remove-stock-btn icon-button" 
-                                                    onClick={() => openStockAdjustmentModal(p, "remove")} 
-                                                    disabled={parseFloat(p.weight) <= 0 || isLoading}
-                                                    aria-label="Remove stock"
-                                                    >
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-                                                        <path d="M19 13H5v-2h14v2z"/>
-                                                    </svg>
-                                                    </button>
-                                                </div>
-                                                </div>
-                                            )}
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                        {filteredProducts.length > 0 && (
-                            <div className="pagination">
-                                <button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1 || isLoading}>Previous</button>
-                                <span>Page {currentPage} of {totalPages}</span>
-                                <button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages || isLoading}>Next</button>
-                            </div>
-                        )}
-                    </>
-                )}
-            </div>
+            <ProductTable
+                products={currentProducts}
+                isLoading={isLoading}
+                showDeleted={showDeleted}
+                categoryFilter={categoryFilter}
+                categories={categories}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                onEdit={handleEdit}
+                onRestore={handleRestore}
+                onSoftDelete={handleSoftDelete}
+                onAddStock={(product) => openStockAdjustmentModal(product, "add")}
+                onRemoveStock={(product) => openStockAdjustmentModal(product, "remove")}
+                expiryWarningDays={EXPIRY_WARNING_DAYS}
+            />
 
-            <Modal
+            <ProductForm
                 isOpen={showProductForm}
                 onClose={closeProductForm}
-                title={editingId ? "Edit Product Details" : "Add New Product"}
-                type="form"
-                actionButtons={[
-                    { label: "Cancel", type: "secondary", onClick: closeProductForm, disabled: isLoading },
-                    { label: isLoading ? "Processing..." : (editingId ? "Update Details" : "Add Product"), type: "primary", onClick: handleSubmit, isSubmit: true, disabled: isLoading }
-                ]}
-            >
-                <div className="form-errors">
-                    {formError && <div className="error-message">{formError}</div>}
-                    {validationErrors.length > 0 && (
-                        <div className="validation-errors">
-                            <p>Please correct the following errors:</p>
-                            <ul>
-                                {validationErrors.map((error, index) => <li key={index}>{error}</li>)}
-                            </ul>
-                        </div>
-                    )}
-                </div>
-                <form className="inventory-form" onSubmit={handleSubmit} noValidate>
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label htmlFor="type">Product Type *</label>
-                            <input type="text" id="type" name="type" placeholder="e.g., Chicken Breast" value={formData.type} onChange={handleChange} required disabled={isLoading} />
-                        </div>
-                        <div className="form-group">
-                            <label htmlFor="category_id">Category *</label>
-                            <select id="category_id" name="category_id" value={formData.category_id} onChange={handleChange} required disabled={isLoading}>
-                                <option value="" disabled>Select Category...</option>
-                                {Array.isArray(categories) && categories.map(cat => (
-                                    <option key={cat.category_id} value={cat.category_id}>{cat.category_name}</option>
-                                ))}
-                                <option value="custom">Other (Specify Below)</option>
-                            </select>
-                            {formData.category_id === "custom" && (
-                                <input type="text" name="customCategory" placeholder="Enter custom category name *" value={formData.customCategory} onChange={handleChange} required={formData.category_id === "custom"} className="custom-category-input" disabled={isLoading} />
-                            )}
-                        </div>
-                    </div>
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label htmlFor="supplier">Supplier *</label>
-                            <input type="text" id="supplier" name="supplier" placeholder="Enter supplier name" value={formData.supplier} onChange={handleChange} required disabled={isLoading} />
-                        </div>
-                        <div className="form-group">
-                            <label htmlFor="weight">{editingId ? 'Current Weight (kg)' : 'Initial Weight (kg) *'}</label>
-                            <input type="number" id="weight" name="weight" step="0.01" min={editingId ? undefined : "0.01"} placeholder={editingId ? "" : "e.g., 10.5"} value={formData.weight} onChange={handleChange} required={!editingId} disabled={editingId !== null || isLoading} className={editingId !== null ? "disabled-input" : ""} />
-                            {editingId !== null && <small className="form-text text-muted">Adjust weight using '+ Stock' / '- Stock' buttons on the main table.</small>}
-                        </div>
-                    </div>
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label htmlFor="price">Price (PHP/kg) *</label>
-                            <input type="number" id="price" name="price" step="0.01" min="0.01" placeholder="e.g., 180.50" value={formData.price} onChange={handleChange} required disabled={isLoading} />
-                        </div>
-                        <div className="form-group">
-                            <label htmlFor="expiry_date">Expiry Date *</label>
-                            <DatePicker id="expiry_date" selected={formData.expiry_date ? parseISO(formData.expiry_date) : null} onChange={handleDateChange} minDate={new Date()} dateFormat="yyyy-MM-dd" className="form-control" placeholderText="Select expiry date" required disabled={isLoading} showMonthDropdown showYearDropdown dropdownMode="select" />
-                        </div>
-                    </div>
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label htmlFor="stock_alert">Stock Alert Level (kg)</label>
-                            <input type="number" id="stock_alert" name="stock_alert" step="0.01" min="0" placeholder="e.g., 5" value={formData.stock_alert} onChange={handleChange} disabled={isLoading} />
-                            <small className="form-text text-muted">Receive alerts when stock falls to or below this level. Set 0 to disable.</small>
-                        </div>
-                        <div className="form-group"></div>
-                    </div>
-                    <p><small>* Required fields</small></p>
-                </form>
-            </Modal>
+                onSubmit={handleSubmit}
+                formData={formData}
+                onChange={handleChange}
+                onDateChange={handleDateChange}
+                categories={categories}
+                isLoading={isLoading}
+                editingId={editingId}
+                validationErrors={validationErrors}
+                formError={formError}
+            />
 
-            <Modal isOpen={modalConfig.isOpen} onClose={closeModal} title={modalConfig.title} type={modalConfig.type} actionButtons={modalConfig.actionButtons}>
+            <Modal 
+                isOpen={modalConfig.isOpen} 
+                onClose={closeModal} 
+                title={modalConfig.title} 
+                type={modalConfig.type} 
+                actionButtons={modalConfig.actionButtons}
+            >
                 <div>{modalConfig.content}</div>
             </Modal>
 
-            <Modal
+            <StockAdjustmentModal
                 isOpen={stockAdjustmentModal.isOpen}
                 onClose={() => setStockAdjustmentModal(prev => ({ ...prev, isOpen: false, error: "" }))}
-                title={`${stockAdjustmentModal.reason === "add" ? "Add to" : "Remove from"} Stock`}
-                type="form"
-                actionButtons={[
-                    { label: "Cancel", type: "secondary", onClick: () => setStockAdjustmentModal(prev => ({ ...prev, isOpen: false, error: "" })), disabled: isLoading },
-                    { label: isLoading ? "Processing..." : "Submit Adjustment", type: "primary", onClick: submitStockAdjustment, disabled: isLoading || !stockAdjustmentModal.quantity || parseFloat(stockAdjustmentModal.quantity) <= 0 }
-                ]}
-            >
-                <form className="stock-adjustment-form" onSubmit={(e) => { e.preventDefault(); submitStockAdjustment(); }}>
-                    <p><strong>Product:</strong> {stockAdjustmentModal.product?.type}</p>
-                    <p><strong>Current Stock:</strong> {stockAdjustmentModal.product?.weight} kg</p>
-                    <div className="form-group">
-                        <label htmlFor="quantity">Quantity to {stockAdjustmentModal.reason} (kg) *:</label>
-                        <input
-                            type="number"
-                            id="quantity"
-                            name="quantity"
-                            min="0.01"
-                            step="0.01"
-                            placeholder="e.g., 2.5"
-                            value={stockAdjustmentModal.quantity}
-                            onChange={handleStockAdjustmentChange}
-                            required
-                            disabled={isLoading}
-                            autoFocus
-                        />
-                        {stockAdjustmentModal.error && (
-                            <div className="error-message">{stockAdjustmentModal.error}</div>
-                        )}
-                    </div>
-                    <div className="form-group">
-                        <label htmlFor="notes">Notes (optional):</label>
-                        <textarea
-                            id="notes"
-                            name="notes"
-                            placeholder="Reason for adjustment (e.g., Spoilage, New delivery, Correction)"
-                            value={stockAdjustmentModal.notes}
-                            onChange={handleStockAdjustmentChange}
-                            rows="3"
-                            disabled={isLoading}
-                        />
-                    </div>
-                    <p><small>* Required fields</small></p>
-                </form>
-            </Modal>
+                onSubmit={submitStockAdjustment}
+                product={stockAdjustmentModal.product}
+                reason={stockAdjustmentModal.reason}
+                quantity={stockAdjustmentModal.quantity}
+                notes={stockAdjustmentModal.notes}
+                error={stockAdjustmentModal.error}
+                onChange={handleStockAdjustmentChange}
+                isLoading={isLoading}
+            />
         </div>
     );
 };

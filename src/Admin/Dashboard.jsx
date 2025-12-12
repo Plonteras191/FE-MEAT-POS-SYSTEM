@@ -13,7 +13,6 @@ import {
   Cell
 } from "recharts";
 import { format, subDays } from "date-fns";
-import '../styles/index.css';
 import apiClient from "../services/api.js";
 
 const Dashboard = () => {

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
-import axios from "axios";
 import AdminLogin from "./Admin/AdminLogin";
 import Dashboard from "./Admin/Dashboard";
 import PointOfSales from "./Admin/PointOfSales";
@@ -18,7 +17,9 @@ const App = () => {
     
     // Check if token has expired
     if (authenticated && tokenExpiry) {
-      const isExpired = parseInt(tokenExpiry) < Math.floor(Date.now() / 1000);
+      const expiryDate = new Date(tokenExpiry);
+      const isExpired = expiryDate < new Date();
+      
       if (isExpired) {
         // Token expired, clear auth data
         localStorage.removeItem("isAuthenticated");
@@ -26,12 +27,6 @@ const App = () => {
         localStorage.removeItem("token");
         localStorage.removeItem("tokenExpiry");
         return false;
-      }
-      
-      // Set authorization header for all future requests
-      const token = localStorage.getItem("token");
-      if (token) {
-        axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       }
     }
     
@@ -49,9 +44,6 @@ const App = () => {
     localStorage.removeItem("user");
     localStorage.removeItem("token");
     localStorage.removeItem("tokenExpiry");
-    
-    // Remove authorization header
-    delete axios.defaults.headers.common["Authorization"];
     
     // Update state
     setIsAuthenticated(false);

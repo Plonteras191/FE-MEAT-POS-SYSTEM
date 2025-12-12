@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import "../styles/AdminLogin.css";
-import apiClient, { authApi } from "../services/api";
+import { authApi } from "../services/api";
 
 const AdminLogin = () => {
   const [username, setUsername] = useState("");
@@ -41,9 +40,6 @@ const AdminLogin = () => {
         localStorage.setItem("user", JSON.stringify(response.data.data.user));
         localStorage.setItem("token", response.data.data.token);
         localStorage.setItem("tokenExpiry", response.data.data.expiry);
-        
-        // Update Axios default headers for authenticated requests
-        apiClient.defaults.headers.common["Authorization"] = `Bearer ${response.data.data.token}`;
         
         console.log("Authentication successful, redirecting to dashboard...");
         

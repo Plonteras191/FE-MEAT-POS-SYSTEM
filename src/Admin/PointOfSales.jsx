@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import "../styles/PointOfSales.css";
 import Modal from "../components/Modal.jsx";
+import ProductFilters from "../components/Admin POS/ProductFilters";
+import ProductGrid from "../components/Admin POS/ProductGrid";
+import CartItems from "../components/Admin POS/CartItems";
+import TotalsSection from "../components/Admin POS/TotalsSection";
+import QuantityModal from "../components/Admin POS/QuantityModal";
 import { productsApi, salesApi } from "../services/api.js";
 
 const PointOfSales = () => {
@@ -309,8 +314,6 @@ const PointOfSales = () => {
   const getSupplierName = useCallback((product) => {
     return product.supplier_name || product.supplier || 'N/A';
   }, []);
-
-  // Complete sale functionality
   const completeSale = useCallback(async () => {
     // Validation checks
     if (discountError) {
@@ -392,224 +395,6 @@ const PointOfSales = () => {
     showNotification, fetchProducts
   ]);
 
-  // UI Components
-  const renderProductFilters = () => (
-    <div className="product-filters">
-      <div className="product-search">
-        <input
-          type="text"
-          placeholder="Search products by type..."
-          value={searchTerm}
-          onChange={handleSearchChange}
-          aria-label="Search products"
-        />
-      </div>
-      
-      <div className="product-category-filter">
-        <select 
-          value={selectedCategory} 
-          onChange={handleCategoryChange}
-          aria-label="Filter by category"
-        >
-          <option value="">All Categories</option>
-          {categories.slice(1).map((category, index) => (
-            <option key={index} value={category}>{category}</option>
-          ))}
-        </select>
-      </div>
-      
-      <div className="product-supplier-filter">
-        <select 
-          value={selectedSupplier} 
-          onChange={handleSupplierChange}
-          aria-label="Filter by supplier"
-        >
-          <option value="">All Suppliers</option>
-          {suppliers.slice(1).map((supplier, index) => (
-            <option key={index} value={supplier}>{supplier}</option>
-          ))}
-        </select>
-      </div>
-    </div>
-  );
-
-  const renderProductGrid = () => (
-    <div className="product-grid">
-      {filteredProducts.length === 0 ? (
-        <p className="no-data">No products found</p>
-      ) : (
-        filteredProducts.map(product => (
-          <div
-            key={product.product_id}
-            className={`product-box ${!canProductBeSold(product) ? 'disabled' : ''}`}
-            onClick={() => canProductBeSold(product) && openQuantityModal(product)}
-            role="button"
-            tabIndex={canProductBeSold(product) ? 0 : -1}
-            aria-disabled={!canProductBeSold(product)}
-          >
-            <h4>{product.type}</h4>
-            <p>Category: {product.category_name || 'N/A'}</p>
-            <p>Supplier: {getSupplierName(product)}</p>
-            <p>Available: {product.weight} kg</p>
-            <p>Price: ₱{product.price}/kg</p>
-            <p>Status: {product.status}</p>
-            {!canProductBeSold(product) && (
-              <p className="status-message">{getStatusMessage(product)}</p>
-            )}
-          </div>
-        ))
-      )}
-    </div>
-  );
-
-  const renderCartItems = () => (
-    <div className="cart-items">
-      {cart.length === 0 ? (
-        <p className="no-data">No items in cart.</p>
-      ) : (
-        <table className="pos-table">
-          <thead>
-            <tr>
-              <th>Type</th>
-              <th>Supplier</th>
-              <th>Quantity (kg)</th>
-              <th>Price (₱/kg)</th>
-              <th>Subtotal</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cart.map(item => {
-              const itemSubtotal = (parseFloat(item.quantity) || 0) * (parseFloat(item.price) || 0);
-              return (
-                <tr key={item.product_id}>
-                  <td>{item.type}</td>
-                  <td>{item.supplier_name || 'N/A'}</td>
-                  <td>
-                    <div className="quantity-field">
-                      <input
-                        type="number"
-                        value={item.quantity}
-                        min="0.01"
-                        step="0.01"
-                        onChange={(e) => handleQuantityChange(item.product_id, e.target.value)}
-                        className={cartErrors[item.product_id] ? "quantity-input input-error" : "quantity-input"}
-                        aria-label={`Quantity for ${item.type}`}
-                      />
-                      {cartErrors[item.product_id] && (
-                        <div className="inline-error">{cartErrors[item.product_id]}</div>
-                      )}
-                    </div>
-                  </td>
-                  <td>{item.price}</td>
-                  <td>{itemSubtotal.toFixed(2)}</td>
-                  <td>
-                    <button 
-                      onClick={() => handleRemoveFromCart(item.product_id)}
-                      aria-label={`Remove ${item.type} from cart`}
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
-
-  const renderTotalsSection = () => (
-    <div className="totals-section">
-      <div className="totals">
-        <div className="total-row">
-          <span>Subtotal:</span>
-          <span>₱{subtotal.toFixed(2)}</span>
-        </div>
-        
-        <div className="cart-discount">
-          <div className="form-group">
-            <label htmlFor="discount">Discount (%):</label>
-            <input
-              type="number"
-              id="discount"
-              value={discount}
-              onChange={handleDiscountChange}
-              placeholder="0-100"
-              className={discountError ? "input-error" : ""}
-              aria-describedby="discount-error"
-            />
-            {discountError && (
-              <div id="discount-error" className="inline-error">{discountError}</div>
-            )}
-          </div>
-        </div>
-        
-        <div className="total-row">
-          <span>Discount ({discountPercentageForCalculation.toFixed(0)}%):</span>
-          <span>- ₱{discountAmount.toFixed(2)}</span>
-        </div>
-        
-        <div className="total-row total">
-          <span>Total:</span>
-          <span>₱{totalAmount.toFixed(2)}</span>
-        </div>
-        
-        <div className="payment-row form-group">
-          <label htmlFor="amount-paid">Amount Paid:</label>
-          <input
-            type="number"
-            id="amount-paid"
-            value={amountPaid}
-            onChange={handleAmountPaidChange}
-            min="0"
-            step="0.01"
-            className={insufficientPayment ? "input-error" : ""}
-            placeholder="Enter amount"
-            aria-describedby="payment-error"
-          />
-        </div>
-        
-        {insufficientPayment && amountPaid !== "" && parseFloat(amountPaid) >= 0 && (
-          <div id="payment-error" className="payment-warning inline-error">
-            Insufficient amount! Need ₱{(totalAmount - (parseFloat(amountPaid) || 0)).toFixed(2)} more.
-          </div>
-        )}
-        
-        {parseFloat(amountPaid) < 0 && (
-          <div className="payment-warning inline-error">
-            Amount paid cannot be negative.
-          </div>
-        )}
-        
-        {change > 0 && !insufficientPayment && (
-          <div className="total-row change">
-            <span>Change:</span>
-            <span>₱{change.toFixed(2)}</span>
-          </div>
-        )}
-      </div>
-
-      <button
-        className="complete-sale"
-        onClick={completeSale}
-        disabled={
-          isLoading ||
-          cart.length === 0 ||
-          !!discountError ||
-          Object.values(cartErrors).some(error => error) ||
-          insufficientPayment ||
-          amountPaid === "" ||
-          parseFloat(amountPaid) < 0
-        }
-        aria-busy={isLoading}
-      >
-        {isLoading ? "Processing..." : "Complete Sale"}
-      </button>
-    </div>
-  );
-
   return (
     <div className="pos-container container">
       <h2>Point of Sales</h2>
@@ -626,63 +411,70 @@ const PointOfSales = () => {
         <p style={{whiteSpace: 'pre-line'}}>{modalConfig.message}</p>
       </Modal>
 
-      <Modal
+      <QuantityModal
         isOpen={quantityModal.isOpen}
         onClose={closeQuantityModal}
-        title={`Enter Quantity for ${quantityModal.product?.type || ""}`}
-        type="info"
-        actionButtons={[
-          { 
-            label: "Add", 
-            onClick: confirmAddToCart, 
-            type: "primary", 
-            disabled: !!quantityModal.error || !quantityModal.quantity || parseFloat(quantityModal.quantity) <= 0 
-          },
-          { label: "Cancel", onClick: closeQuantityModal, type: "secondary" }
-        ]}
-      >
-        <div className="quantity-modal-content">
-          <p>Available: {quantityModal.product?.weight || 0} kg</p>
-          <p>Price: ₱{quantityModal.product?.price || 0}/kg</p>
-          <p>Supplier: {quantityModal.product ? getSupplierName(quantityModal.product) : 'N/A'}</p>
-          
-          <div className="form-group">
-            <label htmlFor="quantity-input">Quantity (kg):</label>
-            <input
-              type="number"
-              id="quantity-input"
-              value={quantityModal.quantity}
-              onChange={handleQuantityModalChange}
-              min="0.01"
-              step="0.01"
-              className={quantityModal.error ? "quantity-input input-error" : "quantity-input"}
-              autoFocus
-              aria-describedby="quantity-error"
-            />
-            {quantityModal.error && (
-              <div id="quantity-error" className="inline-error">{quantityModal.error}</div>
-            )}
-          </div>
-        </div>
-      </Modal>
+        product={quantityModal.product}
+        quantity={quantityModal.quantity}
+        error={quantityModal.error}
+        onQuantityChange={handleQuantityModalChange}
+        onConfirm={confirmAddToCart}
+        getSupplierName={getSupplierName}
+      />
 
       <div className="pos-content">
         {/* Products Section */}
         <div className="pos-products">
           <h3>Products</h3>
-          {renderProductFilters()}
+          <ProductFilters
+            searchTerm={searchTerm}
+            onSearchChange={handleSearchChange}
+            selectedCategory={selectedCategory}
+            onCategoryChange={handleCategoryChange}
+            selectedSupplier={selectedSupplier}
+            onSupplierChange={handleSupplierChange}
+            categories={categories}
+            suppliers={suppliers}
+          />
           {isLoading && !products.length ? (
             <p className="loading-indicator">Loading products...</p>
           ) : (
-            renderProductGrid()
+            <ProductGrid
+              products={filteredProducts}
+              onProductClick={openQuantityModal}
+              canProductBeSold={canProductBeSold}
+              getStatusMessage={getStatusMessage}
+              getSupplierName={getSupplierName}
+            />
           )}
         </div>
 
         {/* Cart Section */}
         <div className="sold-products">
           <h3>SELL</h3>
-          {renderCartItems()}
-          {renderTotalsSection()}
+          <CartItems
+            cart={cart}
+            cartErrors={cartErrors}
+            onQuantityChange={handleQuantityChange}
+            onRemoveFromCart={handleRemoveFromCart}
+          />
+          <TotalsSection
+            subtotal={subtotal}
+            discount={discount}
+            discountError={discountError}
+            discountPercentageForCalculation={discountPercentageForCalculation}
+            discountAmount={discountAmount}
+            totalAmount={totalAmount}
+            amountPaid={amountPaid}
+            change={change}
+            insufficientPayment={insufficientPayment}
+            onDiscountChange={handleDiscountChange}
+            onAmountPaidChange={handleAmountPaidChange}
+            onCompleteSale={completeSale}
+            isLoading={isLoading}
+            cartLength={cart.length}
+            hasCartErrors={Object.values(cartErrors).some(error => error)}
+          />
         </div>
       </div>
     </div>
