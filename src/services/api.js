@@ -86,11 +86,6 @@ export const stockAdjustmentsApi = {
   getByProductId: (productId) => apiClient.get(`/stock-adjustments?product_id=${productId}`)
 };
 
-// Add a debug version for troubleshooting
-export const debugStockAdjustmentsApi = {
-  getAll: () => debugApiCall(() => stockAdjustmentsApi.getAll(), 'stockAdjustments/getAll')
-};
-
 // Sales API
 export const salesApi = {
   create: (data) => apiClient.post("/sales", data),
@@ -104,62 +99,48 @@ export const saleItemsApi = {
   getBySaleId: (saleId) => apiClient.get(`/sale-items?sale_id=${saleId}`)
 };
 
-// Reports API
+// Reports API with improved error handling
 export const reportsApi = {
-  getReport: (type, params = {}) => {
-    // Build the URL with required parameters
-    let url = `/reports/${type}`;
-    
-    // Add any additional params to the URL as query string
-    const queryParams = new URLSearchParams();
-    Object.keys(params).forEach(key => {
-      if (params[key]) {
-        queryParams.append(key, params[key]);
-      }
-    });
-    
-    const queryString = queryParams.toString();
-    if (queryString) {
-      url += `?${queryString}`;
-    }
-    
-    return apiClient.get(url)
-      .then(response => {
-        // Handle case where response might be empty or malformed
-        if (!response.data) {
-          console.warn(`Empty response for report type: ${type}`);
-          return { data: type === 'sales' || type === 'inventory' ? {} : [] };
-        }
-        return response;
-      })
-      .catch(error => {
-        console.error(`Error fetching ${type} report:`, error);
-        // Return appropriate default value based on report type
-        if (type === 'low_stock' || type === 'stock_movements') {
-          return { data: [] };
-        } else {
-          return { data: {} };
+  getReport: async (type, params = {}) => {
+    try {
+      // Build the URL with required parameters
+      let url = `/reports/${type}`;
+      
+      // Add any additional params to the URL as query string
+      const queryParams = new URLSearchParams();
+      Object.keys(params).forEach(key => {
+        if (params[key] !== null && params[key] !== undefined && params[key] !== '') {
+          queryParams.append(key, params[key]);
         }
       });
+      
+      const queryString = queryParams.toString();
+      if (queryString) {
+        url += `?${queryString}`;
+      }
+      
+      const response = await apiClient.get(url);
+      
+      // Validate response data
+      if (!response.data) {
+        console.warn(`Empty response for report type: ${type}`);
+        return { 
+          data: type === 'sales' || type === 'inventory' ? {} : [] 
+        };
+      }
+      
+      return response;
+    } catch (error) {
+      console.error(`Error fetching ${type} report:`, error);
+      
+      // Return appropriate default value based on report type
+      const defaultData = type === 'low_stock' || type === 'stock_movements' 
+        ? [] 
+        : {};
+        
+      return { data: defaultData };
+    }
   }
-};
-
-// Debugging wrapper - can be removed in production
-const debugApiCall = async (apiCall, name) => {
-  console.log(`Calling ${name}...`);
-  try {
-    const result = await apiCall();
-    console.log(`${name} result:`, result);
-    return result;
-  } catch (error) {
-    console.error(`${name} error:`, error);
-    throw error;
-  }
-};
-
-// Debug version of reportsApi - for troubleshooting only
-export const debugReportsApi = {
-  getReport: (type, params) => debugApiCall(() => reportsApi.getReport(type, params), `report/${type}`)
 };
 
 export default apiClient;

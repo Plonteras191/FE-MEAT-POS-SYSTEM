@@ -6,8 +6,7 @@ import Dashboard from "./Admin/Dashboard";
 import PointOfSales from "./Admin/PointOfSales";
 import ManageInventory from "./Admin/ManageInventory";
 import Reports from "./Admin/Reports";
-import Sidebar from "./components/Sidebar"
-import { InventoryProvider } from "./context/InventoryContext";
+import Sidebar from "./components/Sidebar";
 
 const App = () => {
   // Check localStorage for authentication status on initial load
@@ -55,7 +54,7 @@ const App = () => {
   console.log("Auth state:", isAuthenticated);
 
   return (
-    <InventoryProvider>
+    <>
       <Toaster 
         position="top-right"
         toastOptions={{
@@ -116,7 +115,7 @@ const App = () => {
           </Routes>
         )}
       </Router>
-    </InventoryProvider>
+    </>
   );
 };
 
