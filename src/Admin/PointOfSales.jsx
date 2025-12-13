@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import "../styles/PointOfSales.css";
+import toast, { Toaster } from 'react-hot-toast';
 import Modal from "../components/Modal.jsx";
 import ProductFilters from "../components/Admin POS/ProductFilters";
 import ProductGrid from "../components/Admin POS/ProductGrid";
@@ -7,6 +7,17 @@ import CartItems from "../components/Admin POS/CartItems";
 import TotalsSection from "../components/Admin POS/TotalsSection";
 import QuantityModal from "../components/Admin POS/QuantityModal";
 import { productsApi, salesApi } from "../services/api.js";
+import { 
+  ShoppingCart, 
+  Package, 
+  CreditCard, 
+  Receipt, 
+  AlertTriangle, 
+  CheckCircle, 
+  TrendingUp,
+  ShoppingBag,
+  Banknote
+} from "lucide-react";
 
 const PointOfSales = () => {
   // State management
@@ -57,7 +68,14 @@ const PointOfSales = () => {
       setProducts(transformedProducts);
       setError(null);
     } catch (err) {
-      showNotification("Error", "Failed to fetch products", "error");
+      toast.error("Failed to fetch products", {
+        style: {
+          borderRadius: '12px',
+          background: '#fff',
+          color: '#dc2626',
+          border: '1px solid #ef4444',
+        },
+      });
       console.error(err);
     } finally {
       setIsLoading(false);
@@ -66,17 +84,55 @@ const PointOfSales = () => {
 
   // Notification handler
   const showNotification = useCallback((title, message, type = "info", actionButtons = []) => {
-    setModalConfig({
-      isOpen: true,
-      title,
-      message,
-      type,
-      actionButtons: [...actionButtons, {
-        label: "Close",
-        onClick: () => closeModal(),
-        type: "secondary"
-      }]
-    });
+    if (type === "success") {
+      toast.success(message, {
+        style: {
+          borderRadius: '12px',
+          background: '#fff',
+          color: '#059669',
+          border: '1px solid #10b981',
+        },
+        iconTheme: {
+          primary: '#10b981',
+          secondary: '#fff',
+        },
+        duration: 4000,
+      });
+    } else if (type === "error") {
+      toast.error(message, {
+        style: {
+          borderRadius: '12px',
+          background: '#fff',
+          color: '#dc2626',
+          border: '1px solid #ef4444',
+        },
+        duration: 5000,
+      });
+    } else if (type === "warning") {
+      toast(message, {
+        icon: '⚠️',
+        style: {
+          borderRadius: '12px',
+          background: '#fff',
+          color: '#d97706',
+          border: '1px solid #f59e0b',
+        },
+        duration: 4000,
+      });
+    } else {
+      // For complex notifications, still use modal
+      setModalConfig({
+        isOpen: true,
+        title,
+        message,
+        type,
+        actionButtons: [...actionButtons, {
+          label: "Close",
+          onClick: () => closeModal(),
+          type: "secondary"
+        }]
+      });
+    }
   }, []);
 
   const closeModal = useCallback(() => {
@@ -362,11 +418,19 @@ const PointOfSales = () => {
         saleResult.change_amount.toFixed(2) : 
         change.toFixed(2);
 
-      showNotification(
-        "Sale Completed",
-        `Sale completed successfully! Receipt No: ${receiptNo}\nChange: ₱${changeAmount}`,
-        "success"
-      );
+      toast.success(`Sale completed! Receipt: ${receiptNo}`, {
+        style: {
+          borderRadius: '12px',
+          background: '#fff',
+          color: '#059669',
+          border: '1px solid #10b981',
+        },
+        iconTheme: {
+          primary: '#10b981',
+          secondary: '#fff',
+        },
+        duration: 5000,
+      });
       
       // Reset state
       setCart([]);
@@ -396,88 +460,218 @@ const PointOfSales = () => {
   ]);
 
   return (
-    <div className="pos-container container">
-      <h2>Point of Sales</h2>
-
-      {error && <div className="error-message" role="alert">{error}</div>}
-
-      <Modal
-        isOpen={modalConfig.isOpen}
-        onClose={closeModal}
-        title={modalConfig.title}
-        type={modalConfig.type}
-        actionButtons={modalConfig.actionButtons}
-      >
-        <p style={{whiteSpace: 'pre-line'}}>{modalConfig.message}</p>
-      </Modal>
-
-      <QuantityModal
-        isOpen={quantityModal.isOpen}
-        onClose={closeQuantityModal}
-        product={quantityModal.product}
-        quantity={quantityModal.quantity}
-        error={quantityModal.error}
-        onQuantityChange={handleQuantityModalChange}
-        onConfirm={confirmAddToCart}
-        getSupplierName={getSupplierName}
+    <>
+      <Toaster 
+        position="top-right"
+        reverseOrder={false}
+        gutter={8}
+        containerStyle={{
+          top: 80,
+          right: 20,
+        }}
+        toastOptions={{
+          duration: 4000,
+          style: {
+            borderRadius: '12px',
+            padding: '12px 16px',
+            fontSize: '14px',
+            fontWeight: '500',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+          },
+        }}
       />
 
-      <div className="pos-content">
-        {/* Products Section */}
-        <div className="pos-products">
-          <h3>Products</h3>
-          <ProductFilters
-            searchTerm={searchTerm}
-            onSearchChange={handleSearchChange}
-            selectedCategory={selectedCategory}
-            onCategoryChange={handleCategoryChange}
-            selectedSupplier={selectedSupplier}
-            onSupplierChange={handleSupplierChange}
-            categories={categories}
-            suppliers={suppliers}
-          />
-          {isLoading && !products.length ? (
-            <p className="loading-indicator">Loading products...</p>
-          ) : (
-            <ProductGrid
-              products={filteredProducts}
-              onProductClick={openQuantityModal}
-              canProductBeSold={canProductBeSold}
-              getStatusMessage={getStatusMessage}
-              getSupplierName={getSupplierName}
-            />
-          )}
-        </div>
+      <div className="min-h-screen bg-linear-to-br from-rose-50 via-white to-pink-50 ml-64">
+        <div className="w-full px-6 lg:px-8 py-8">
+          {/* Header Section */}
+          <div className="mb-8">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div>
+                <h1 className="text-4xl font-bold bg-linear-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent mb-2 flex items-center gap-3">
+                  <ShoppingCart size={40} className="text-rose-600" />
+                  Point of Sales
+                </h1>
+                <p className="text-gray-600 text-sm">Process sales transactions and manage your cart</p>
+              </div>
+              
+              {/* Quick Stats */}
+              <div className="flex gap-4">
+                <div className="bg-white rounded-2xl shadow-lg px-6 py-4 border border-rose-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-linear-to-br from-rose-500 to-pink-600 flex items-center justify-center">
+                      <Package size={20} className="text-white" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">Available Products</p>
+                      <p className="text-2xl font-bold text-gray-900">{filteredProducts.length}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="bg-white rounded-2xl shadow-lg px-6 py-4 border border-green-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-linear-to-br from-green-500 to-emerald-600 flex items-center justify-center">
+                      <ShoppingBag size={20} className="text-white" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">Cart Items</p>
+                      <p className="text-2xl font-bold text-gray-900">{cart.length}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="bg-white rounded-2xl shadow-lg px-6 py-4 border border-blue-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-linear-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+                      <Banknote size={20} className="text-white" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">Total Amount</p>
+                      <p className="text-2xl font-bold text-blue-600">₱{totalAmount.toFixed(2)}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-        {/* Cart Section */}
-        <div className="sold-products">
-          <h3>SELL</h3>
-          <CartItems
-            cart={cart}
-            cartErrors={cartErrors}
-            onQuantityChange={handleQuantityChange}
-            onRemoveFromCart={handleRemoveFromCart}
-          />
-          <TotalsSection
-            subtotal={subtotal}
-            discount={discount}
-            discountError={discountError}
-            discountPercentageForCalculation={discountPercentageForCalculation}
-            discountAmount={discountAmount}
-            totalAmount={totalAmount}
-            amountPaid={amountPaid}
-            change={change}
-            insufficientPayment={insufficientPayment}
-            onDiscountChange={handleDiscountChange}
-            onAmountPaidChange={handleAmountPaidChange}
-            onCompleteSale={completeSale}
-            isLoading={isLoading}
-            cartLength={cart.length}
-            hasCartErrors={Object.values(cartErrors).some(error => error)}
+          {/* Error Display */}
+          {error && (
+            <div className="bg-white border-l-4 border-red-500 rounded-xl p-5 mb-6 shadow-lg">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="h-6 w-6 text-red-500 shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="font-semibold text-red-900 mb-1">System Error</h3>
+                  <p className="text-sm text-red-700">{error}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Main POS Layout */}
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            {/* Products Section - Takes up 2 columns */}
+            <div className="xl:col-span-2">
+              <div className="bg-white rounded-2xl shadow-lg border border-rose-100 overflow-hidden">
+                {/* Products Header */}
+                <div className="bg-linear-to-r from-rose-500 to-pink-600 px-6 py-5">
+                  <h3 className="text-white font-bold text-xl flex items-center gap-3">
+                    <Package size={24} />
+                    Available Products
+                    <span className="bg-white bg-opacity-20 px-3 py-1 rounded-full text-sm">
+                      {filteredProducts.length} items
+                    </span>
+                  </h3>
+                </div>
+
+                {/* Product Filters */}
+                <div className="p-6 border-b border-rose-100">
+                  <ProductFilters
+                    searchTerm={searchTerm}
+                    onSearchChange={handleSearchChange}
+                    selectedCategory={selectedCategory}
+                    onCategoryChange={handleCategoryChange}
+                    selectedSupplier={selectedSupplier}
+                    onSupplierChange={handleSupplierChange}
+                    categories={categories}
+                    suppliers={suppliers}
+                  />
+                </div>
+
+                {/* Product Grid */}
+                <div className="p-6">
+                  {isLoading && !products.length ? (
+                    <div className="flex items-center justify-center py-12">
+                      <div className="text-center">
+                        <div className="animate-spin w-8 h-8 border-4 border-rose-500 border-t-transparent rounded-full mx-auto mb-4"></div>
+                        <p className="text-gray-600 font-medium">Loading products...</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <ProductGrid
+                      products={filteredProducts}
+                      onProductClick={openQuantityModal}
+                      canProductBeSold={canProductBeSold}
+                      getStatusMessage={getStatusMessage}
+                      getSupplierName={getSupplierName}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Cart/Sales Section - Takes up 1 column */}
+            <div className="xl:col-span-1">
+              <div className="bg-white rounded-2xl shadow-lg border border-green-100 overflow-hidden sticky top-8">
+                {/* Cart Header */}
+                <div className="bg-linear-to-r from-green-500 to-emerald-600 px-6 py-5">
+                  <h3 className="text-white font-bold text-xl flex items-center gap-3">
+                    <ShoppingBag size={24} />
+                    Shopping Cart
+                    <span className="bg-white bg-opacity-20 px-3 py-1 rounded-full text-sm">
+                      {cart.length} item{cart.length !== 1 ? 's' : ''}
+                    </span>
+                  </h3>
+                </div>
+
+                {/* Cart Items */}
+                <div className="max-h-96 overflow-y-auto">
+                  <CartItems
+                    cart={cart}
+                    cartErrors={cartErrors}
+                    onQuantityChange={handleQuantityChange}
+                    onRemoveFromCart={handleRemoveFromCart}
+                  />
+                </div>
+
+                {/* Totals and Checkout */}
+                <div className="border-t border-green-100">
+                  <TotalsSection
+                    subtotal={subtotal}
+                    discount={discount}
+                    discountError={discountError}
+                    discountPercentageForCalculation={discountPercentageForCalculation}
+                    discountAmount={discountAmount}
+                    totalAmount={totalAmount}
+                    amountPaid={amountPaid}
+                    change={change}
+                    insufficientPayment={insufficientPayment}
+                    onDiscountChange={handleDiscountChange}
+                    onAmountPaidChange={handleAmountPaidChange}
+                    onCompleteSale={completeSale}
+                    isLoading={isLoading}
+                    cartLength={cart.length}
+                    hasCartErrors={Object.values(cartErrors).some(error => error)}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Modals */}
+          <Modal
+            isOpen={modalConfig.isOpen}
+            onClose={closeModal}
+            title={modalConfig.title}
+            type={modalConfig.type}
+            actionButtons={modalConfig.actionButtons}
+          >
+            <p style={{whiteSpace: 'pre-line'}}>{modalConfig.message}</p>
+          </Modal>
+
+          <QuantityModal
+            isOpen={quantityModal.isOpen}
+            onClose={closeQuantityModal}
+            product={quantityModal.product}
+            quantity={quantityModal.quantity}
+            error={quantityModal.error}
+            onQuantityChange={handleQuantityModalChange}
+            onConfirm={confirmAddToCart}
+            getSupplierName={getSupplierName}
           />
         </div>
       </div>
-    </div>
+    </>
   );
 };
 

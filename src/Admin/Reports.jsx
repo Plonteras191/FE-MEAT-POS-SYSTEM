@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { 
-  Package, ArrowUpDown, Download, RefreshCw
+  Package, ArrowUpDown, Download, RefreshCw, BarChart3, FileSpreadsheet, 
+  TrendingUp, AlertTriangle, Calendar, Activity
 } from "lucide-react";
-import "../styles/Reports.css";
+import toast from "react-hot-toast";
 import apiClient, { reportsApi } from "../services/api";
 import { format, parseISO } from "date-fns";
 import DateFilter from "../components/Admin Reports/DateFilter";
@@ -46,6 +47,7 @@ const Reports = () => {
         setCategories(response.data);
       } catch (err) {
         console.error("Error fetching categories:", err);
+        toast.error("Failed to load categories");
       }
     };
 
@@ -55,6 +57,7 @@ const Reports = () => {
         setProducts(response.data);
       } catch (err) {
         console.error("Error fetching products:", err);
+        toast.error("Failed to load products");
       }
     };
 
@@ -176,7 +179,7 @@ const Reports = () => {
       })
       .catch(err => {
         console.error("Error fetching sale details:", err);
-        alert("Could not load sale details. Please try again.");
+        toast.error("Could not load sale details. Please try again.");
       });
   };
 
@@ -267,20 +270,57 @@ const Reports = () => {
   const handleExportCSV = () => {
     const csvData = generateCSVData();
     if (!csvData) {
-      alert('No data to export');
+      toast.error('No data to export');
       return;
     }
     const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `${activeTab}_report.csv`;
+    link.download = `${activeTab}_report_${format(new Date(), 'yyyy-MM-dd')}.csv`;
     link.click();
+    toast.success(`${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} report exported successfully!`);
   };
 
   const renderReportContent = () => {
-    if (isLoading) return <div className="loading-indicator">Loading report data...</div>;
-    if (error) return <div className="error-message">{error}</div>;
-    if (!reportData) return <div className="no-data-message">No data available</div>;
+    if (isLoading) {
+      return (
+        <div className="flex flex-col items-center justify-center py-16 text-gray-500">
+          <RefreshCw className="w-12 h-12 animate-spin mb-4 text-rose-500" />
+          <p className="text-lg font-medium">Loading report data...</p>
+          <p className="text-sm">Please wait while we fetch your data</p>
+        </div>
+      );
+    }
+    
+    if (error) {
+      return (
+        <div className="flex flex-col items-center justify-center py-16">
+          <div className="bg-red-50 border border-red-200 rounded-xl p-6 max-w-md">
+            <div className="flex items-center space-x-3 mb-3">
+              <AlertTriangle className="w-8 h-8 text-red-500" />
+              <h3 className="text-lg font-bold text-red-800">Error Loading Report</h3>
+            </div>
+            <p className="text-red-700 mb-4">{error}</p>
+            <button 
+              onClick={() => fetchReport(activeTab)}
+              className="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      );
+    }
+    
+    if (!reportData) {
+      return (
+        <div className="flex flex-col items-center justify-center py-16 text-gray-500">
+          <FileSpreadsheet className="w-16 h-16 mb-4 opacity-50" />
+          <p className="text-lg font-medium mb-2">No data available</p>
+          <p className="text-sm">Try adjusting your filters or date range</p>
+        </div>
+      );
+    };
   
     switch (activeTab) {
       case 'sales':
@@ -313,72 +353,156 @@ const Reports = () => {
   };
 
   return (
-    <div className="reports-container">
-      <h1 className="reports-title">Reports Dashboard</h1>
-      
-      <div className="reports-tabs">
-        <button 
-          className={`tab-button ${activeTab === 'sales' ? 'active' : ''}`}
-          onClick={() => setActiveTab('sales')}
-        >
-          Sales Reports
-        </button>
-        <button 
-          className={`tab-button ${activeTab === 'inventory' ? 'active' : ''}`}
-          onClick={() => setActiveTab('inventory')}
-        >
-          <Package size={16} />
-          Inventory Status
-        </button>
-        <button 
-          className={`tab-button ${activeTab === 'stock_adjustments' ? 'active' : ''}`}
-          onClick={() => setActiveTab('stock_adjustments')}
-        >
-          <ArrowUpDown size={16} />
-          Stock Adjustments
-        </button>
-      </div>
-      
-      <DateFilter
-        dateFilterType={dateFilterType}
-        onDateFilterTypeChange={setDateFilterType}
-        selectedDate={selectedDate}
-        onDateChange={handleDateSelect}
-        selectedMonth={selectedMonth}
-        onMonthChange={(e) => setSelectedMonth(e.target.value)}
-      />
+    <div className="min-h-screen bg-gray-50 ml-64">
+      <div className="p-8">
+        {/* Header Section */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center space-x-4">
+              <div className="p-3 bg-linear-to-br from-rose-100 to-pink-100 rounded-xl">
+                <BarChart3 className="w-8 h-8 text-rose-600" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900">Reports Dashboard</h1>
+                <p className="text-gray-600 mt-1">Analytics and insights for your business</p>
+              </div>
+            </div>
+            
+            {/* Quick Stats Cards */}
+            <div className="flex space-x-4">
+              <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
+                <div className="flex items-center space-x-2">
+                  <Calendar className="w-5 h-5 text-rose-600" />
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Date Range</p>
+                    <p className="text-lg font-bold text-gray-900">{getDateLabel()}</p>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
+                <div className="flex items-center space-x-2">
+                  <Activity className="w-5 h-5 text-green-600" />
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Status</p>
+                    <p className="text-lg font-bold text-green-700">Live Data</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          {/* Navigation Tabs */}
+          <div className="bg-white rounded-xl border border-gray-200 p-2">
+            <div className="flex space-x-2">
+              <button 
+                className={`
+                  flex items-center space-x-2 px-6 py-3 rounded-lg font-medium transition-all duration-300
+                  ${activeTab === 'sales' 
+                    ? 'bg-linear-to-r from-rose-500 to-pink-600 text-white shadow-lg' 
+                    : 'text-gray-600 hover:text-rose-600 hover:bg-rose-50'
+                  }
+                `}
+                onClick={() => setActiveTab('sales')}
+              >
+                <TrendingUp className="w-5 h-5" />
+                <span>Sales Reports</span>
+              </button>
+              
+              <button 
+                className={`
+                  flex items-center space-x-2 px-6 py-3 rounded-lg font-medium transition-all duration-300
+                  ${activeTab === 'inventory' 
+                    ? 'bg-linear-to-r from-rose-500 to-pink-600 text-white shadow-lg' 
+                    : 'text-gray-600 hover:text-rose-600 hover:bg-rose-50'
+                  }
+                `}
+                onClick={() => setActiveTab('inventory')}
+              >
+                <Package className="w-5 h-5" />
+                <span>Inventory Status</span>
+              </button>
+              
+              <button 
+                className={`
+                  flex items-center space-x-2 px-6 py-3 rounded-lg font-medium transition-all duration-300
+                  ${activeTab === 'stock_adjustments' 
+                    ? 'bg-linear-to-r from-rose-500 to-pink-600 text-white shadow-lg' 
+                    : 'text-gray-600 hover:text-rose-600 hover:bg-rose-50'
+                  }
+                `}
+                onClick={() => setActiveTab('stock_adjustments')}
+              >
+                <ArrowUpDown className="w-5 h-5" />
+                <span>Stock Adjustments</span>
+              </button>
+            </div>
+          </div>
+        </div>
 
-      <ReportFilters
-        activeTab={activeTab}
-        filters={filters}
-        onFilterChange={handleFilterChange}
-        categories={categories}
-        products={products}
-        onResetFilters={handleResetFilters}
-      />
-      
-      <div className="report-actions">
-        <button className="export-button" onClick={handleExportCSV}>
-          <Download size={16} />
-          Export CSV
-        </button>
-        <button className="refresh-button" onClick={() => fetchReport(activeTab)}>
-          <RefreshCw size={16} />
-          Refresh Data
-        </button>
-      </div>
-      
-      <div className="report-content">
-        {renderReportContent()}
-      </div>
+        {/* Filters Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          <DateFilter
+            dateFilterType={dateFilterType}
+            onDateFilterTypeChange={setDateFilterType}
+            selectedDate={selectedDate}
+            onDateChange={handleDateSelect}
+            selectedMonth={selectedMonth}
+            onMonthChange={(e) => setSelectedMonth(e.target.value)}
+          />
 
-      <SaleDetailModal
-        isOpen={showSaleDetail}
-        sale={selectedSale}
-        onClose={() => setShowSaleDetail(false)}
-        onPrint={printReceipt}
-        formatCurrency={formatCurrency}
-      />
+          <ReportFilters
+            activeTab={activeTab}
+            filters={filters}
+            onFilterChange={handleFilterChange}
+            categories={categories}
+            products={products}
+            onResetFilters={handleResetFilters}
+          />
+        </div>
+        
+        {/* Action Buttons */}
+        <div className="flex justify-between items-center mb-6">
+          <div className="flex space-x-3">
+            <button 
+              onClick={handleExportCSV}
+              className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors duration-200 font-medium shadow-sm hover:shadow-md"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export CSV</span>
+            </button>
+            
+            <button 
+              onClick={() => fetchReport(activeTab)}
+              disabled={isLoading}
+              className={`
+                flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors duration-200 font-medium shadow-sm hover:shadow-md
+                ${isLoading 
+                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+                }
+              `}
+            >
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>{isLoading ? 'Refreshing...' : 'Refresh Data'}</span>
+            </button>
+          </div>
+        </div>
+        
+        {/* Report Content */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          {renderReportContent()}
+        </div>
+
+        {/* Sale Detail Modal */}
+        <SaleDetailModal
+          isOpen={showSaleDetail}
+          sale={selectedSale}
+          onClose={() => setShowSaleDetail(false)}
+          onPrint={printReceipt}
+          formatCurrency={formatCurrency}
+        />
+      </div>
     </div>
   );
 };
